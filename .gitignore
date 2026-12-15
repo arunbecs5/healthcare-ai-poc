@@ -1,0 +1,16 @@
+.env
+.venv
+venv
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+*.pyc
+node_modules/
+dist/
+*.tsbuildinfo
+data/
+*.db
+.coverage
+frontend/coverage/
+.DS_Store
+*.log
