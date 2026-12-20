@@ -1,4 +1,4 @@
-import { Activity, BookOpen, History, LayoutDashboard, LogOut, MessageSquare, Mic, Settings, SlidersHorizontal } from "lucide-react";
+import { Activity, BookOpen, ClipboardList, History, LayoutDashboard, LogOut, MessageSquare, Mic, Settings, SlidersHorizontal, Stethoscope } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
@@ -12,6 +12,8 @@ const sections = [
       { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "operator", "viewer"] },
       { to: "/chat", label: "Healthcare chat", icon: MessageSquare, roles: ["admin", "operator", "viewer"] },
       { to: "/voice", label: "Voice assistant", icon: Mic, roles: ["admin", "operator", "viewer"] },
+      { to: "/consultation", label: "Patient consultation", icon: ClipboardList, roles: ["admin", "operator", "viewer"] },
+      { to: "/simulation", label: "AI Patient Simulation", icon: Stethoscope, roles: ["admin", "operator", "viewer"] },
     ],
   },
   {
@@ -41,7 +43,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const setUser = useSession((state) => state.setUser);
   const navigate = useNavigate();
   const location = useLocation();
-  const chatLayout = location.pathname === "/chat" || location.pathname.startsWith("/chat/");
+  const chatLayout =
+    location.pathname === "/chat" ||
+    location.pathname.startsWith("/chat/") ||
+    /^\/consultation\/[^/]+$/.test(location.pathname) ||
+    /^\/simulation\/[^/]+$/.test(location.pathname);
 
   async function logout() {
     await api("/auth/logout", { method: "POST" });

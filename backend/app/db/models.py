@@ -260,3 +260,160 @@ class SystemSetting(Base):
     key: Mapped[str] = mapped_column(String(80), unique=True)
     value: Mapped[dict] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class PatientProfile(Base):
+    __tablename__ = "patient_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(200))
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sex: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    encrypted_history: Mapped[str | None] = mapped_column(Text, nullable=True)
+    encrypted_medications: Mapped[str | None] = mapped_column(Text, nullable=True)
+    encrypted_allergies: Mapped[str | None] = mapped_column(Text, nullable=True)
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class Consultation(Base):
+    __tablename__ = "consultations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="interviewing", index=True)
+    demo_patient: Mapped[str] = mapped_column(String(120), default="DEMO-PATIENT")
+    language: Mapped[str] = mapped_column(String(16), default="en")
+    preferred_language: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    language_detection_method: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    language_detection_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    summary_language: Mapped[str] = mapped_column(String(16), default="en")
+    encrypted_chief_complaint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary_status: Mapped[str] = mapped_column(String(32), default="none", index=True)
+    summary_error_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    summary_error_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    encrypted_state: Mapped[str] = mapped_column(Text, default="")
+    escalation_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    encrypted_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    clinician_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    messages: Mapped[list[ConsultationMessage]] = relationship(
+        back_populates="consultation", cascade="all, delete-orphan", order_by="ConsultationMessage.created_at"
+    )
+
+
+class ConsultationMessage(Base):
+    __tablename__ = "consultation_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("consultations.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(20))
+    encrypted_content: Mapped[str] = mapped_column(Text)
+    extra_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    consultation: Mapped[Consultation] = relationship(back_populates="messages")
+
+
+class ConsultationSummary(Base):
+    __tablename__ = "consultation_summaries"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("consultations.id", ondelete="CASCADE"), unique=True)
+    encrypted_payload: Mapped[str] = mapped_column(Text)
+    encrypted_generated_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), default="generated")
+    provider_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    model_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(40), default="clinical-summary-v2")
+    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ConsultationSummaryVersion(Base):
+    __tablename__ = "consultation_summary_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    summary_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("consultation_summaries.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    encrypted_payload: Mapped[str] = mapped_column(Text)
+    edited_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConsultationSafetyEvent(Base):
+    __tablename__ = "consultation_safety_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("consultations.id", ondelete="CASCADE"), index=True)
+    rule_id: Mapped[str] = mapped_column(String(80))
+    encrypted_trigger: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PatientSimulationCase(Base):
+    __tablename__ = "patient_simulation_cases"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    case_name: Mapped[str] = mapped_column(String(160), unique=True, index=True)
+    difficulty_level: Mapped[str] = mapped_column(String(32), index=True)
+    patient_name: Mapped[str] = mapped_column(String(160))
+    patient_age: Mapped[int] = mapped_column(Integer)
+    patient_gender: Mapped[str] = mapped_column(String(40))
+    visible_description: Mapped[str] = mapped_column(Text)
+    encrypted_hidden_case_context: Mapped[str] = mapped_column(Text)
+    encrypted_patient_persona: Mapped[str] = mapped_column(Text)
+    encrypted_expected_diagnosis: Mapped[str] = mapped_column(Text)
+    encrypted_evaluation_rubric: Mapped[str] = mapped_column(Text)
+    specialty: Mapped[str] = mapped_column(String(80), default="general")
+    language: Mapped[str] = mapped_column(String(16), default="en")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    sessions: Mapped[list[PatientSimulationSession]] = relationship(back_populates="case")
+
+
+class PatientSimulationSession(Base):
+    __tablename__ = "patient_simulation_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    doctor_user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("patient_simulation_cases.id"), index=True)
+    status: Mapped[str] = mapped_column(String(32), default="ready", index=True)
+    language: Mapped[str] = mapped_column(String(16), default="en")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    case: Mapped[PatientSimulationCase] = relationship(back_populates="sessions")
+    messages: Mapped[list[PatientSimulationMessage]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="PatientSimulationMessage.sequence_number"
+    )
+
+
+class PatientSimulationMessage(Base):
+    __tablename__ = "patient_simulation_messages"
+    __table_args__ = (UniqueConstraint("session_id", "sequence_number", name="uq_patient_simulation_message_sequence"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("patient_simulation_sessions.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(20))
+    encrypted_message: Mapped[str] = mapped_column(Text)
+    sequence_number: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    session: Mapped[PatientSimulationSession] = relationship(back_populates="messages")

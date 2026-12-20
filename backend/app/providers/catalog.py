@@ -27,7 +27,7 @@ VENDORS: dict[str, VendorSpec] = {
         key="groq",
         display_name="Groq",
         default_base_url="https://api.groq.com/openai/v1",
-        capabilities=("llm", "stt", "tts"),
+        capabilities=("llm", "summary", "stt", "tts"),
         openai_compatible=True,
         supports_model_list=True,
         supports_llm_stream=True,
@@ -43,6 +43,8 @@ VENDORS: dict[str, VendorSpec] = {
         tts_response_format="wav",
         notes=(
             "OpenAI-compatible chat, Whisper transcription, and Orpheus speech. "
+            "Whisper can auto-detect English and Tamil when the language field is omitted. "
+            "Orpheus v1 English speaks English only. Tamil speech needs a separately configured hosted Tamil voice. "
             "Orpheus accepts at most 200 characters per request and returns a complete WAV file. "
             "The gateway splits longer answers and concatenates the WAV parts. "
             "Groq is not seeded as an embedding provider because embeddings are not part of the confirmed production capability set. "
@@ -75,7 +77,7 @@ VENDORS: dict[str, VendorSpec] = {
         key="huggingface",
         display_name="Hugging Face Inference Providers",
         default_base_url="https://router.huggingface.co/v1",
-        capabilities=("llm", "embedding", "stt", "tts"),
+        capabilities=("llm", "summary", "embedding", "stt", "tts"),
         openai_compatible=True,
         supports_model_list=True,
         supports_llm_stream=True,
@@ -102,7 +104,7 @@ VENDORS: dict[str, VendorSpec] = {
         key="openrouter",
         display_name="OpenRouter",
         default_base_url="https://openrouter.ai/api/v1",
-        capabilities=("llm", "embedding", "stt", "tts"),
+        capabilities=("llm", "summary", "embedding", "stt", "tts"),
         openai_compatible=True,
         supports_model_list=True,
         supports_llm_stream=True,
@@ -172,7 +174,7 @@ VENDORS: dict[str, VendorSpec] = {
         key="openai_compatible",
         display_name="Other OpenAI-compatible host",
         default_base_url="",
-        capabilities=("llm", "stt", "tts", "embedding"),
+        capabilities=("llm", "summary", "stt", "tts", "embedding"),
         openai_compatible=True,
         supports_model_list=True,
         supports_llm_stream=True,

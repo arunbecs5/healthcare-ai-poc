@@ -23,7 +23,7 @@ from app.providers.types import RuntimeConfig
 from app.services.audit import write_audit
 
 FORBIDDEN_EXTRA = {"api_key", "apikey", "secret", "token", "password", "authorization"}
-CAPABILITIES = {"llm", "stt", "tts", "embedding"}
+CAPABILITIES = {"llm", "stt", "tts", "embedding", "summary"}
 
 
 def public_provider(provider: AIProvider) -> dict:

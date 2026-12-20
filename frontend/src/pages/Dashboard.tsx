@@ -24,9 +24,27 @@ type IndexStatus = {
   collection: { name: string | null; available: boolean; points: number | null; error: string | null };
 };
 
+type ConsultDash = {
+  total_consultations: number;
+  active_discussions: number;
+  completed_interviews: number;
+  summaries_generated: number;
+  pending_doctor_reviews: number;
+  recent: {
+    id: string;
+    demo_patient: string;
+    created_at: string;
+    language: string;
+    chief_complaint: string | null;
+    status: string;
+    summary_status: string;
+  }[];
+};
+
 export function DashboardPage() {
   const role = useSession((state) => state.user?.role);
   const knowledge = useQuery({ queryKey: ["indexing"], queryFn: () => api<IndexStatus>("/knowledge/indexing-status") });
+  const consultations = useQuery({ queryKey: ["consult-dashboard"], queryFn: () => api<ConsultDash>("/consultations/dashboard") });
   const usage = useQuery({
     queryKey: ["usage", "today"],
     queryFn: () => api<Summary>("/usage/summary?preset=today"),
@@ -42,6 +60,51 @@ export function DashboardPage() {
           Upload fictional documents, ask by text or voice, and switch hosted providers from configuration. This screen is the working view of that proof of concept, not a generic analytics template.
         </p>
       </header>
+      <section className="rounded-3xl border border-line bg-white p-6 shadow-card">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl">Voice consultation</h2>
+          <Link to="/consultation" className="rounded-lg bg-tide px-4 py-2 text-sm font-semibold text-white">Start voice consultation</Link>
+        </div>
+        <p className="mt-2 text-sm text-slate-600">Counts come from stored consultations. Demonstration records are synthetic and are not real patient activity.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-5">
+          <Metric label="Total consultations" value={String(consultations.data?.total_consultations ?? "—")} />
+          <Metric label="Active consultations" value={String(consultations.data?.active_discussions ?? "—")} />
+          <Metric label="Completed consultations" value={String(consultations.data?.completed_interviews ?? "—")} />
+          <Metric label="Summaries generated" value={String(consultations.data?.summaries_generated ?? "—")} />
+          <Metric label="Pending doctor reviews" value={String(consultations.data?.pending_doctor_reviews ?? "—")} />
+        </div>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="py-2">Consultation ID</th>
+                <th>Demo ID</th>
+                <th>Date</th>
+                <th>Chief complaint</th>
+                <th>Consultation</th>
+                <th>Summary</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(consultations.data?.recent ?? []).length === 0 && (
+                <tr><td className="py-3 text-slate-500" colSpan={7}>No consultations yet.</td></tr>
+              )}
+              {(consultations.data?.recent ?? []).map((item) => (
+                <tr key={item.id} className="border-t border-line">
+                  <td className="py-2 font-mono text-xs">{item.id.slice(0, 8)}</td>
+                  <td>{item.demo_patient}</td>
+                  <td>{new Date(item.created_at).toLocaleString()}</td>
+                  <td>{item.chief_complaint || "Not provided"}</td>
+                  <td>{item.status.replaceAll("_", " ")}</td>
+                  <td>{item.summary_status.replaceAll("_", " ")}</td>
+                  <td><Link className="font-semibold text-tideDark" to={item.status === "interviewing" || item.status === "paused" ? `/consultation/${item.id}` : `/consultation/${item.id}/summary`}>View</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <div className="grid gap-4 md:grid-cols-3">
         <Link to="/voice" className="rounded-3xl bg-tide p-6 text-white shadow-card">
           <p className="text-sm uppercase tracking-wide text-white/80">Start here</p>

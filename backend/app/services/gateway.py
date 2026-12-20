@@ -36,8 +36,40 @@ class AIGateway:
             fallback = await self._runtime(session, policy.fallback_provider_id, capability)
         return primary, fallback, bool(policy.privacy_fallback_allowed)
 
-    async def chat(self, session: AsyncSession, user_id: UUID | None, messages: list[ChatMessage]) -> GatewayCall:
-        return await self._run(session, user_id, "llm", "chat", lambda adapter: adapter.generate(messages))
+    async def chat(
+        self,
+        session: AsyncSession,
+        user_id: UUID | None,
+        messages: list[ChatMessage],
+        max_output_tokens: int | None = None,
+        temperature: float | None = None,
+        timeout_seconds: float | None = None,
+        allow_fallback: bool = True,
+    ) -> GatewayCall:
+        async def generate(adapter):
+            if max_output_tokens:
+                adapter.config.max_output_tokens = max_output_tokens
+            if temperature is not None:
+                adapter.config.temperature = temperature
+            if timeout_seconds is not None:
+                adapter.config.timeout_seconds = timeout_seconds
+            return await adapter.generate(messages)
+
+        return await self._run(session, user_id, "llm", "chat", generate, allow_fallback=allow_fallback)
+
+    async def summarize(
+        self,
+        session: AsyncSession,
+        user_id: UUID | None,
+        messages: list[ChatMessage],
+        max_output_tokens: int | None = None,
+    ) -> GatewayCall:
+        async def generate(adapter):
+            if max_output_tokens:
+                adapter.config.max_output_tokens = max_output_tokens
+            return await adapter.generate(messages)
+
+        return await self._run(session, user_id, "summary", "summary", generate)
 
     async def embed(self, session: AsyncSession, user_id: UUID | None, texts: list[str], operation: str = "embed") -> GatewayCall:
         return await self._run(session, user_id, "embedding", operation, lambda adapter: adapter.embed(texts))
@@ -59,10 +91,30 @@ class AIGateway:
             lambda adapter: adapter.transcribe(audio, filename, mime_type, language),
         )
 
-    async def synthesize(self, session: AsyncSession, user_id: UUID | None, text: str, voice: str | None) -> GatewayCall:
-        return await self._run(session, user_id, "tts", "synthesize", lambda adapter: adapter.synthesize(text, voice))
+    async def synthesize(
+        self,
+        session: AsyncSession,
+        user_id: UUID | None,
+        text: str,
+        voice: str | None,
+        model: str | None = None,
+    ) -> GatewayCall:
+        async def generate(adapter):
+            if model:
+                adapter.config.model = model
+            return await adapter.synthesize(text, voice)
 
-    async def _run(self, session: AsyncSession, user_id: UUID | None, capability: str, operation: str, call) -> GatewayCall:
+        return await self._run(session, user_id, "tts", "synthesize", generate)
+
+    async def _run(
+        self,
+        session: AsyncSession,
+        user_id: UUID | None,
+        capability: str,
+        operation: str,
+        call,
+        allow_fallback: bool = True,
+    ) -> GatewayCall:
         await self._enforce_quota(session)
         primary, fallback, privacy = await self.resolve(session, capability)
         if primary is None:
@@ -80,7 +132,7 @@ class AIGateway:
                 user_id=user_id,
                 result=None,
             )
-            if not getattr(exc, "retryable", False) or fallback is None:
+            if not allow_fallback or not getattr(exc, "retryable", False) or fallback is None:
                 raise
             if not privacy:
                 raise FallbackNotPermitted(
@@ -143,6 +195,17 @@ class AIGateway:
             provider.status = "error"
             provider.last_error = str(exc)
             return None
+        extra = dict(provider.extra_config or {})
+        timeout_seconds = float(provider.timeout_seconds)
+        retry_count = provider.retry_count
+        if capability == "summary":
+            from app.core.config import get_settings
+
+            settings = get_settings()
+            timeout_seconds = float(settings.summary_timeout_seconds or timeout_seconds)
+            retry_count = settings.summary_max_retries
+            extra["connect_timeout_seconds"] = settings.summary_connect_timeout_seconds
+            extra["retry_backoff_seconds"] = settings.summary_retry_backoff_seconds
         return RuntimeConfig(
             provider_id=str(provider.id),
             name=provider.name,
@@ -153,9 +216,9 @@ class AIGateway:
             model=provider.model_name,
             temperature=provider.temperature,
             max_output_tokens=provider.max_output_tokens,
-            timeout_seconds=float(provider.timeout_seconds),
-            retry_count=provider.retry_count,
-            extra=provider.extra_config or {},
+            timeout_seconds=timeout_seconds,
+            retry_count=retry_count,
+            extra=extra,
         )
 
     async def _enforce_quota(self, session: AsyncSession) -> None:

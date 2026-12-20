@@ -42,6 +42,7 @@ class TranscriptResult:
     duration_source: str | None
     model: str
     latency_ms: int
+    language_confidence: float | None = None
 
 
 @dataclass

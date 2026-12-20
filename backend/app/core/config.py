@@ -66,6 +66,36 @@ class Settings(BaseSettings):
     run_startup_hooks: bool = True
     rate_limit_enabled: bool = True
     cookie_name: str = "hva_session"
+    summary_provider_name: str = ""
+    summary_model: str = ""
+    summary_api_base_url: str = ""
+    summary_api_key: str = ""
+    summary_fallback_model: str = ""
+    summary_timeout_seconds: int = 60
+    summary_connect_timeout_seconds: int = 10
+    summary_max_retries: int = 2
+    summary_retry_backoff_seconds: float = 1.0
+    medgemma_provider: str = ""
+    medgemma_endpoint_url: str = ""
+    medgemma_model_id: str = ""
+    medgemma_api_key: str = ""
+    stt_auto_language_detection: bool = True
+    stt_supported_languages: str = "en,ta"
+    tts_default_language: str = "en"
+    tts_english_voice_id: str = ""
+    tts_tamil_voice_id: str = ""
+    tts_tamil_model: str = ""
+    tts_tamil_api_base_url: str = ""
+    tts_tamil_api_key: str = ""
+    consultation_default_language: str = "en"
+    consultation_language_auto_detect: bool = True
+    clinical_summary_default_language: str = "en"
+    patient_simulation_temperature: float = 0.7
+    patient_simulation_max_tokens: int = 400
+    patient_simulation_timeout_seconds: int = 60
+    patient_simulation_max_retries: int = 2
+    patient_simulation_retry_backoff_seconds: float = 1.0
+    patient_simulation_history_messages: int = 24
 
     @property
     def cors_origin_list(self) -> list[str]:

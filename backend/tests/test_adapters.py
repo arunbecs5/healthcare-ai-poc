@@ -136,6 +136,25 @@ async def test_transcription_keeps_duration_null_when_provider_omits_it():
     result = await adapter.transcribe(b"abc", "speech.webm", "audio/webm", "en")
     assert result.text.startswith("Where is")
     assert result.duration_seconds is None
+    assert result.language_confidence is None
+
+
+async def test_transcription_omits_language_when_auto_detect_is_requested():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = request.content
+        return httpx.Response(200, json={"text": "எனக்கு காய்ச்சல்", "language": "ta"})
+
+    adapter = OpenAICompatibleAdapter(
+        _config("groq", "stt", "whisper-large-v3-turbo"),
+        get_vendor("groq"),
+        httpx.MockTransport(handler),
+    )
+    result = await adapter.transcribe(b"abc", "speech.webm", "audio/webm", None)
+    assert b'name="language"' not in seen["body"]
+    assert result.language == "ta"
+    assert result.language_confidence is None
 
 
 async def test_embeddings_and_cloudflare_audio():

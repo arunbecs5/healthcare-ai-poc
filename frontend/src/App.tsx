@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { api } from "./api/client";
 import { Shell } from "./components/Shell";
 import { ChatPage } from "./pages/Chat";
+import { ConsultationHomePage, ConsultationInterviewPage, ConsultationSummaryPage } from "./pages/Consultation";
 import { DashboardPage } from "./pages/Dashboard";
 import { DocumentDetailPage } from "./pages/DocumentDetail";
 import { HistoryPage } from "./pages/History";
@@ -13,6 +14,7 @@ import { Login } from "./pages/Login";
 import { ProviderFormPage } from "./pages/ProviderForm";
 import { ProvidersPage } from "./pages/Providers";
 import { SettingsPage } from "./pages/Settings";
+import { SimulationHomePage, SimulationSessionPage } from "./pages/Simulation";
 import { UploadPage } from "./pages/Upload";
 import { UsagePage } from "./pages/Usage";
 import { VoicePage } from "./pages/Voice";
@@ -46,6 +48,11 @@ export default function App() {
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/chat/:conversationId" element={<ChatPage />} />
         <Route path="/voice" element={<VoicePage />} />
+        <Route path="/consultation" element={<ConsultationHomePage />} />
+        <Route path="/consultation/:consultationId" element={<ConsultationInterviewPage />} />
+        <Route path="/consultation/:consultationId/summary" element={<ConsultationSummaryPage />} />
+        <Route path="/simulation" element={<SimulationHomePage />} />
+        <Route path="/simulation/:sessionId" element={<SimulationSessionPage />} />
         <Route path="/conversations" element={<HistoryPage />} />
         <Route path="/conversations/:conversationId" element={<HistoryPage />} />
         <Route path="/knowledge" element={<KnowledgePage />} />

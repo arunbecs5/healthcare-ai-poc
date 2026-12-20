@@ -56,6 +56,22 @@ Source lists contain only retrieved chunks. The model cannot add a citation by m
 
 `streaming` is false on speech responses. That field means the provider returned a complete file.
 
+## AI Patient Simulation
+
+- `GET /patient-simulation/cases`
+- `GET /patient-simulation/cases/{id}`
+- `GET /patient-simulation/sessions`
+- `POST /patient-simulation/sessions`
+- `GET /patient-simulation/sessions/{id}`
+- `GET /patient-simulation/sessions/{id}/history`
+- `POST /patient-simulation/sessions/{id}/start`
+- `POST /patient-simulation/sessions/{id}/messages`
+- `POST /patient-simulation/sessions/{id}/voice-turn`
+- `POST /patient-simulation/sessions/{id}/end`
+- `POST /patient-simulation/sessions/{id}/reset`
+
+Case and session responses include only doctor-visible fields. Hidden case context, expected diagnosis, and the evaluation rubric are not returned.
+
 ## Usage and settings
 
 - `GET /usage/summary?preset=today|7d|30d|custom&start=&end=`

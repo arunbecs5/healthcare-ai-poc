@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import AsyncIterator
 
@@ -46,8 +47,19 @@ class OpenAICompatibleAdapter:
         self._transport = transport
 
     def _client(self) -> httpx.AsyncClient:
-        timeout = httpx.Timeout(self.config.timeout_seconds)
+        read_timeout = float(self.config.timeout_seconds)
+        connect_timeout = float(self.config.extra.get("connect_timeout_seconds") or min(10.0, read_timeout))
+        timeout = httpx.Timeout(read_timeout, connect=connect_timeout)
         return httpx.AsyncClient(timeout=timeout, transport=self._transport)
+
+    def _retry_delay(self, attempt: int, response: httpx.Response | None = None) -> float:
+        backoff = float(self.config.extra.get("retry_backoff_seconds") or 1.0)
+        delay = backoff * (2 ** attempt)
+        if response is not None:
+            retry_after = response.headers.get("Retry-After")
+            if retry_after and retry_after.isdigit():
+                delay = max(delay, float(retry_after))
+        return min(delay, 30.0)
 
     def _headers(self, *, json_body: bool = True) -> dict[str, str]:
         headers = {"Authorization": f"Bearer {self.config.api_key}"}
@@ -62,12 +74,18 @@ class OpenAICompatibleAdapter:
         return self.config.api_base_url.rstrip("/") + "/" + path.lstrip("/")
 
     def _require(self, capability: str) -> None:
-        if capability not in self.spec.capabilities and self.spec.key != "openai_compatible":
+        spec_capabilities = set(self.spec.capabilities)
+        if "llm" in spec_capabilities:
+            spec_capabilities.add("summary")
+        if capability not in spec_capabilities and self.spec.key != "openai_compatible":
             raise CapabilityNotSupported(
                 f"{self.spec.display_name} is not configured for {capability} in this POC.",
                 provider_name=self.config.name,
             )
-        if self.config.capability != capability:
+        allowed = {self.config.capability}
+        if self.config.capability == "summary":
+            allowed.add("llm")
+        if capability not in allowed:
             raise CapabilityNotSupported(
                 f"Provider '{self.config.name}' is a {self.config.capability} configuration, not {capability}.",
                 provider_name=self.config.name,
@@ -94,6 +112,7 @@ class OpenAICompatibleAdapter:
                     provider_name=self.config.name,
                 )
                 if attempt + 1 < attempts:
+                    await asyncio.sleep(self._retry_delay(attempt))
                     continue
                 raise last_error from exc
             except httpx.HTTPError as exc:
@@ -103,9 +122,11 @@ class OpenAICompatibleAdapter:
                     provider_name=self.config.name,
                 )
                 if attempt + 1 < attempts:
+                    await asyncio.sleep(self._retry_delay(attempt))
                     continue
                 raise last_error from exc
             if response.status_code in RETRYABLE and attempt + 1 < attempts:
+                await asyncio.sleep(self._retry_delay(attempt, response))
                 continue
             if response.status_code >= 400:
                 retryable = response.status_code in RETRYABLE
@@ -133,8 +154,24 @@ class OpenAICompatibleAdapter:
                 response = await self._request("POST", "/chat/completions", json_body=payload)
             else:
                 raise
-        body = response.json()
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise ProviderError(
+                f"{self.config.name} returned a response that could not be read.",
+                provider_name=self.config.name,
+            ) from exc
+        if not isinstance(body, dict):
+            raise ProviderError(
+                f"{self.config.name} returned a response that could not be read.",
+                provider_name=self.config.name,
+            )
         text = _message_text(body)
+        if not str(text).strip():
+            raise ProviderError(
+                f"{self.config.name} returned an empty response.",
+                provider_name=self.config.name,
+            )
         prompt_tokens, completion_tokens = usage_tokens(body)
         return LLMResult(
             text=text,
@@ -242,6 +279,14 @@ class OpenAICompatibleAdapter:
             raise ProviderError(f"{self.config.name} did not return a transcript.", provider_name=self.config.name)
         duration = body.get("duration")
         duration_value = float(duration) if isinstance(duration, (int, float)) and not isinstance(duration, bool) else None
+        confidence = body.get("language_probability")
+        if not isinstance(confidence, (int, float)) or isinstance(confidence, bool):
+            confidence = body.get("language_confidence")
+        confidence_value = (
+            float(confidence)
+            if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) and 0 <= float(confidence) <= 1
+            else None
+        )
         return TranscriptResult(
             text=text.strip(),
             language=body.get("language") if isinstance(body.get("language"), str) else language,
@@ -249,6 +294,7 @@ class OpenAICompatibleAdapter:
             duration_source="provider_reported" if duration_value is not None else None,
             model=self.config.model,
             latency_ms=int((time.perf_counter() - started) * 1000),
+            language_confidence=confidence_value,
         )
 
     async def synthesize(self, text: str, voice: str | None) -> SpeechResult:
@@ -338,6 +384,9 @@ class OpenAICompatibleAdapter:
         if self.config.capability == "stt":
             return list(WHISPER_LANGUAGES)
         if self.config.capability == "tts":
+            model = (self.config.model or "").lower()
+            if "orpheus-v1-english" in model or model.endswith("kokoro-82m") or "kokoro" in model:
+                return [{"code": "en", "name": "English", "note": "This configured speech model speaks English only."}]
             return [{"code": "en", "name": "English", "note": "Additional languages depend on the selected model."}]
         return []
 
@@ -366,7 +415,7 @@ class OpenAICompatibleAdapter:
         return models
 
     async def test_connection(self) -> str:
-        if self.config.capability == "llm":
+        if self.config.capability in {"llm", "summary"}:
             result = await self.generate([ChatMessage(role="user", content="Reply with the single word OK.")])
             return f"Chat responded using model {result.model}."
         if self.config.capability == "embedding":

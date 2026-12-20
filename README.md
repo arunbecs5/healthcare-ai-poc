@@ -82,7 +82,19 @@ Suggested starting pair:
 - Speech-to-text: Groq Whisper, model `whisper-large-v3-turbo`.
 - Text-to-speech: Groq Orpheus, model `canopylabs/orpheus-v1-english`, voice `autumn`. Answers longer than 200 characters are split and joined as WAV. Cloudflare MeloTTS is present for the non-OpenAI speech API and was deprecated by Cloudflare on 2026-11-20.
 
-Tamil can be passed to multilingual Whisper as language `ta`. A Tamil voice is not assumed for Orpheus or MeloTTS. Add one later by configuring a speech model that advertises it.
+Patient consultation detects English or Tamil automatically. Whisper can auto-detect Tamil when the language field is omitted. Groq Orpheus speaks English only. A Tamil voice is used only when `TTS_TAMIL_MODEL` is configured for a hosted Tamil speech model.
+
+## AI Patient Simulation
+
+Open **AI Patient Simulation**, choose a sample case, start the consultation, and ask questions as the doctor. The hosted default chat model answers as the simulated patient. Hidden case notes, the expected diagnosis, and the evaluation rubric stay on the server. The walkthrough is in `docs/PATIENT_SIMULATION_DEMO.md`.
+
+This module uses the existing default LLM provider. Patient replies are spoken with the configured text-to-speech provider. Voice questions use the configured speech-to-text provider.
+
+## Voice consultation demonstration
+
+The consultation walkthrough is in `docs/VOICE_CONSULTATION_DEMO.md`. Open **Dashboard** or **Patient consultation**, start a voice consultation, speak or type in English or Tamil, end the consultation, then review the original transcript and the English AI-generated draft. The conversational model and the summary model are configured separately. The summary draft is not a diagnosis and not a finalized clinical record.
+
+Hosted speech-to-text and text-to-speech use the existing default STT and TTS providers. The clinical review summary uses the separately configured summary provider. The Hugging Face router does not serve MedGemma, and this account cannot call the Gemma models on that router. The working default summary model is therefore the hosted Groq model `openai/gpt-oss-120b`, using the saved Groq key on the server. To use MedGemma later, set `SUMMARY_MODEL`, `SUMMARY_API_BASE_URL`, and `SUMMARY_API_KEY` to a deployed hosted MedGemma endpoint. If summary generation fails, the transcript is kept and the doctor review screen shows the failure reason and a retry action.
 
 ## Sample question
 
